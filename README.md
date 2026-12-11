@@ -46,7 +46,7 @@ theme precision 0.93  recall 0.92  F1 0.92
 sentiment accuracy 1.00 on 408 shared (review, theme) pairs
 ```
 
-A second run scored F1 0.94. The theme list the LLM proposes changes a little from run to run (for example, "Payments & Fees" vs separate "Payments" and "Pricing"), and that is most of the variance.
+A second run scored F1 0.94. With the smaller `openai/gpt-oss-20b` (after the fees rule below) it scored F1 0.79 / sentiment 0.98: Pricing improved to 0.90 overlap, but the small model left more reviews unlabelled, so use the 120b model. The theme list the LLM proposes changes a little from run to run (for example, "Payments & Fees" vs separate "Payments" and "Pricing"), and that is most of the variance.
 
 Two cases it gets wrong:
 - **Fees grouped with payments.** In one run the LLM made a single "Payments & Fees" theme, so delivery-fee complaints (which are *Pricing* in the gold labels) landed next to payment failures. *Improved:* the theme-discovery prompt now says to keep "how much it costs" apart from "how paying works". In the next run Pricing and Payments came out as separate themes. Unknown themes whose sub-theme already exists (e.g. "Food Quantity / Portion Size") are now merged into it, so there are no tiny duplicate themes.
