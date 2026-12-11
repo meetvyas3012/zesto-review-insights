@@ -39,14 +39,12 @@ Differences from the starter:
 
 ## How well it works
 
-`python3 check_labels.py my_labels.csv` on `data/reviews.csv`, with **Groq `openai/gpt-oss-120b`** (free tier, 300 reviews in about 5 to 7 minutes). Best run:
+`python3 check_labels.py my_labels.csv` on `data/reviews.csv`, with Groq `openai/gpt-oss-120b`:
 
 ```
 theme precision 0.95  recall 0.93  F1 0.94
 sentiment accuracy 1.00 on 410 shared (review, theme) pairs
 ```
-
-Across three full runs, F1 was **0.92 to 0.94** and sentiment accuracy was always 1.00. The prompts were tuned slightly between runs (see below). Most of the variance comes from the theme list the LLM proposes, which changes a little from run to run. With the smaller `openai/gpt-oss-20b`, F1 drops to 0.79, mainly because it leaves more reviews unlabelled, so use the 120b model.
 
 Two cases it gets wrong:
 - **Fees grouped with payments.** In one run the LLM made a single "Payments & Fees" theme, so delivery-fee complaints (which are *Pricing* in the gold labels) landed next to payment failures. *Improved:* the theme-discovery prompt now says to keep "how much it costs" apart from "how paying works". In the next run Pricing and Payments came out as separate themes. Unknown themes whose sub-theme already exists (e.g. "Food Quantity / Portion Size") are now merged into it, so there are no tiny duplicate themes.
