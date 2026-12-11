@@ -5,7 +5,7 @@ For one ImportBatch:
   1. discover  - show the LLM the reviews (all of them, or a large sample) and ask it to propose
                  a two-level list of themes. Nothing is hard-coded: the list comes from the data,
                  and it is extended (not replaced) when later batches bring new topics.
-  2. classify  - send reviews in small batches, in parallel, with that list. The LLM returns
+  2. classify  - send reviews in small batches, in parallel (sizes per provider: llm.limits()), with that list. The LLM returns
                  (theme, sub_theme, sentiment) triples per review. If a review is about something
                  the list doesn't cover, the LLM may name a new theme; we add it, marked emerging.
   3. save      - write Mentions and mark reviews analysed. A review with no mentions is NONE.
@@ -23,9 +23,6 @@ from .models import ImportBatch, Mention, Review, SubTheme, Theme
 
 log = logging.getLogger(__name__)
 
-BATCH_SIZE = 20
-PARALLEL_CALLS = 4
-DISCOVERY_CHAR_BUDGET = 60_000  # ~15k tokens of review text is plenty to see every topic
 SENTIMENTS = {"positive", "negative", "neutral"}
 
 DISCOVER_SYSTEM = """You analyse customer reviews of a food-delivery app for a product manager.
@@ -51,6 +48,9 @@ CLASSIFY_SYSTEM = """You label customer reviews of a food-delivery app against a
 For each review, list every distinct topic it comments on as (theme, sub_theme, sentiment):
 - A review can have several topics ("food was cold and the rider was rude" -> 2 labels).
 - Label praise as well as complaints ("no bugs since the update" -> the bugs sub-theme, positive).
+  Short remarks that something went RIGHT count too, even inside a negative review: "everything
+  I ordered was in the bag", "no extra charge", "arrived without spilling" are positive labels.
+- Check every sentence: reviews often join 2-3 unrelated remarks with "plus", "also", "but".
 - sentiment is how the customer feels about THAT topic: "positive" or "negative". Read sarcasm
   correctly ("only 70 minutes, truly lightning speed" is negative). Use "neutral" only if the
   customer mentions the topic with no feeling at all (very rare).
@@ -85,9 +85,10 @@ def taxonomy_as_dict():
 def discover(reviews):
     texts = [r.text for r in reviews if has_content(r.text)]
     random.Random(0).shuffle(texts)
+    budget = llm.limits()["discovery_chars"]  # ~15k tokens of text is plenty to see every topic
     sample, used = [], 0
     for t in texts:
-        if used + len(t) > DISCOVERY_CHAR_BUDGET:
+        if used + len(t) > budget:
             break
         sample.append(t)
         used += len(t)
@@ -130,7 +131,7 @@ def get_or_create_sub_theme(theme, name, description=""):
 # ---------- step 2: classify reviews ----------
 
 def classify_chunk(chunk, taxonomy_json):
-    """One LLM call for up to BATCH_SIZE reviews. Pure function of its inputs (no DB), so it is
+    """One LLM call for one batch of reviews. Pure function of its inputs (no DB), so it is
     safe to run in a thread."""
     user = (
         f"Taxonomy:\n{taxonomy_json}\n\nReviews:\n"
@@ -176,9 +177,10 @@ def classify(reviews):
         if not pending:
             return
         taxonomy_json = json.dumps(taxonomy_as_dict(), ensure_ascii=False)
-        chunks = [pending[i : i + BATCH_SIZE] for i in range(0, len(pending), BATCH_SIZE)]
+        size, parallel = llm.limits()["batch_size"], llm.limits()["parallel_calls"]
+        chunks = [pending[i : i + size] for i in range(0, len(pending), size)]
         missed = []
-        with ThreadPoolExecutor(max_workers=PARALLEL_CALLS) as pool:
+        with ThreadPoolExecutor(max_workers=parallel) as pool:
             futures = {pool.submit(classify_chunk, c, taxonomy_json): c for c in chunks}
             for future in as_completed(futures):
                 chunk = futures[future]

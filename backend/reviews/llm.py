@@ -15,9 +15,25 @@ PROVIDERS = {
     # provider: (key variable, default base URL, default model)
     "openai": ("OPENAI_API_KEY", None, "gpt-4.1-mini"),
     "gemini": ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-flash-latest"),
-    "groq": ("GROQ_API_KEY", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
+    "groq": ("GROQ_API_KEY", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
     "anthropic": ("ANTHROPIC_API_KEY", None, "claude-sonnet-5-5"),
 }
+
+
+# How hard we may push each provider. Groq's free tier allows only ~8k tokens per minute, so
+# it gets a smaller discovery sample and fewer parallel calls. Override with env variables.
+DEFAULT_LIMITS = {"discovery_chars": 60_000, "parallel_calls": 4, "batch_size": 20}
+PROVIDER_LIMITS = {"groq": {"discovery_chars": 14_000, "parallel_calls": 1, "batch_size": 30}}
+
+
+def limits():
+    provider = active_provider()
+    merged = {**DEFAULT_LIMITS, **PROVIDER_LIMITS.get(provider, {})}
+    for key in merged:
+        value = os.environ.get("LLM_" + key.upper())
+        if value and value.isdigit():
+            merged[key] = int(value)
+    return merged
 
 
 class LLMNotConfigured(Exception):
@@ -66,7 +82,7 @@ def parse_json(text):
         raise LLMError(f"bad JSON in reply: {e}") from e
 
 
-def complete_json(system, user, max_tokens=8000, retries=4):
+def complete_json(system, user, max_tokens=8000, retries=6):
     """Send one prompt and return the parsed JSON object. Retries with backoff on any error,
     which covers rate limits on free tiers as well as the odd malformed reply."""
     provider = active_provider()
@@ -94,8 +110,11 @@ def _openai_compatible(provider, system, user, max_tokens):
         api_key=os.environ[key_var],
         base_url=os.environ.get("LLM_BASE_URL") or base_url,
         timeout=180,
-        max_retries=2,
+        max_retries=5,  # the SDK waits as long as a 429's Retry-After asks
     )
+    extra = {}
+    if "gpt-oss" in _model(provider):  # reasoning models: keep thinking short, it costs tokens/minute
+        extra["reasoning_effort"] = os.environ.get("LLM_REASONING_EFFORT") or "low"
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     try:
         resp = client.chat.completions.create(
@@ -103,6 +122,7 @@ def _openai_compatible(provider, system, user, max_tokens):
             messages=messages,
             response_format={"type": "json_object"},
             max_completion_tokens=max_tokens,
+            **extra,
         )
     except BadRequestError:  # some models/endpoints reject JSON mode or the token field: try plainly
         resp = client.chat.completions.create(model=_model(provider), messages=messages, max_tokens=max_tokens)

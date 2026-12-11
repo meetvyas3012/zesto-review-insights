@@ -39,14 +39,20 @@ Differences from the starter:
 
 ## How well it works
 
-`curl -s localhost:8000/api/export/labels.csv > my_labels.csv && python3 check_labels.py my_labels.csv` on `data/reviews.csv` with `<MODEL>`:
+On `data/reviews.csv` with **Groq `openai/gpt-oss-120b`** (free tier, 300 reviews in about 5 to 7 minutes):
 
 ```
-theme precision X.XX  recall X.XX  F1 X.XX
-sentiment accuracy X.XX on N shared (review, theme) pairs
+theme precision 0.93  recall 0.92  F1 0.92
+sentiment accuracy 1.00 on 408 shared (review, theme) pairs
 ```
 
-Cases it gets wrong: *(fill in two after running, e.g. a sarcastic review or a borderline theme)*
+A second run scored F1 0.94. The theme list the LLM proposes changes a little from run to run (for example, "Payments & Fees" vs separate "Payments" and "Pricing"), and that is most of the variance.
+
+Two cases it gets wrong:
+- **Fees grouped with payments.** In one run the LLM made a single "Payments & Fees" theme, so delivery-fee complaints (which are *Pricing* in the gold labels) landed next to payment failures. The taxonomy is sensible, but it doesn't match the gold split.
+- **Passing positive remarks inside a complaint get dropped.** VAL-00099: "...the rider was very polite ... all items delivered correctly including the add-ons..." gets Delivery and Fees but misses the positive *Order Accuracy* label. Adding a prompt rule for "things that went right" fixed most of these (Order Accuracy F1 went from 0.74 to 0.88), but not all.
+
+Groq's free tier allows only ~8k tokens per minute, so on Groq the app sends a smaller discovery sample and one call at a time (`PROVIDER_LIMITS` in `llm.py`; override with `LLM_DISCOVERY_CHARS`, `LLM_BATCH_SIZE`, `LLM_PARALLEL_CALLS`). Other providers run 4 calls in parallel.
 
 ## AI tools
 
