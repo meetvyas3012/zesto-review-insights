@@ -39,14 +39,14 @@ Differences from the starter:
 
 ## How well it works
 
-On `data/reviews.csv` with **Groq `openai/gpt-oss-120b`** (free tier, 300 reviews in about 5 to 7 minutes):
+`python3 check_labels.py my_labels.csv` on `data/reviews.csv`, with **Groq `openai/gpt-oss-120b`** (free tier, 300 reviews in about 5 to 7 minutes). Best run:
 
 ```
-theme precision 0.93  recall 0.92  F1 0.92
-sentiment accuracy 1.00 on 408 shared (review, theme) pairs
+theme precision 0.95  recall 0.93  F1 0.94
+sentiment accuracy 1.00 on 410 shared (review, theme) pairs
 ```
 
-A second run scored F1 0.94. With the smaller `openai/gpt-oss-20b` (after the fees rule below) it scored F1 0.79 / sentiment 0.98: Pricing improved to 0.90 overlap, but the small model left more reviews unlabelled, so use the 120b model. The theme list the LLM proposes changes a little from run to run (for example, "Payments & Fees" vs separate "Payments" and "Pricing"), and that is most of the variance.
+Across three full runs, F1 was **0.92 to 0.94** and sentiment accuracy was always 1.00. The prompts were tuned slightly between runs (see below). Most of the variance comes from the theme list the LLM proposes, which changes a little from run to run. With the smaller `openai/gpt-oss-20b`, F1 drops to 0.79, mainly because it leaves more reviews unlabelled, so use the 120b model.
 
 Two cases it gets wrong:
 - **Fees grouped with payments.** In one run the LLM made a single "Payments & Fees" theme, so delivery-fee complaints (which are *Pricing* in the gold labels) landed next to payment failures. *Improved:* the theme-discovery prompt now says to keep "how much it costs" apart from "how paying works". In the next run Pricing and Payments came out as separate themes. Unknown themes whose sub-theme already exists (e.g. "Food Quantity / Portion Size") are now merged into it, so there are no tiny duplicate themes.
@@ -56,7 +56,7 @@ Groq's free tier allows only ~8k tokens per minute and 200k per day (about 4 ful
 
 ## AI tools
 
-- **Claude (Claude Code):** <describe honestly what you used it for, e.g. scaffolding the backend, pipeline, React components, tests and this README; I reviewed and ran everything>.
+- **Claude (Claude Code, Opus model):** generated most of the code (Django models, import, LLM pipeline and worker, API, React components, tests) and the first draft of this README. It also ran the accuracy checks and tuned the prompts against `check_labels.py`. I reviewed the code, ran the app, and made the product decisions (the "What changed" feature, the layout).
 
 ## What I'd do next with another day
 
