@@ -28,10 +28,12 @@ Return JSON:
              "platform": str|null, "month": "YYYY-MM"|null, "rating_min": int|null, "rating_max": int|null},
  "group_by": "theme"|"sub_theme"|"city"|"platform"|"month"|"rating"|"sentiment"|null,
  "search": str|null}            // a word that must appear in the review text, only if no label fits
-Use group_by for "which/most/top/compare/trend" questions. Use theme or sub_theme filters for topics."""
+Use group_by for "which/most/top/compare/trend" questions. Use theme or sub_theme filters for topics.
+Words like complain/problem/issue/bad mean sentiment "negative"; praise/like/love/good mean "positive"."""
 
 PHRASE_SYSTEM = """Write a short, direct answer (1-3 sentences) to the question using ONLY the facts
-given. Copy numbers exactly; do not compute new ones (no new percentages or sums). Return JSON:
+given, and include the key numbers (e.g. "Mumbai, with 21 of the 62 complaints"). Copy numbers
+exactly; do not compute new ones (no new percentages or sums). Return JSON:
 {"answer": str}"""
 
 
