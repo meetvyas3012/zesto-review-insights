@@ -2,6 +2,12 @@
 
 A dashboard that tells a product manager what customers talk about in app-store reviews, how they feel about each topic, and which reviews are behind every number.
 
+## Demo
+
+[▶ Watch the 1-minute demo](docs/demo.mp4): dashboard, theme drill-down, filters, "What changed this month" and the Ask box.
+
+![Dashboard](docs/dashboard.png)
+
 ## How to run it
 
 ```bash
