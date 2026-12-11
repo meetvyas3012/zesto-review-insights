@@ -14,7 +14,7 @@ Differences from the starter:
 - There is a **`worker` container** (same image as the backend, `python manage.py run_worker`) that runs theme-finding. It starts once the backend is healthy, so migrations have already run.
 - **Any one of the four standard keys works.** The app uses the first key it finds. `LLM_PROVIDER`, `LLM_MODEL` and `LLM_BASE_URL` are optional overrides (defaults are listed in `.env.example`).
 - With no key, the app still starts: import works, the UI shows a "No AI key configured" banner, and the export returns `503`.
-- Tests: `docker compose exec backend python manage.py test reviews` (16 tests, the LLM is faked).
+- Tests: `docker compose exec backend python manage.py test reviews` (17 tests, the LLM is faked).
 
 ## Product
 
@@ -49,10 +49,10 @@ sentiment accuracy 1.00 on 408 shared (review, theme) pairs
 A second run scored F1 0.94. The theme list the LLM proposes changes a little from run to run (for example, "Payments & Fees" vs separate "Payments" and "Pricing"), and that is most of the variance.
 
 Two cases it gets wrong:
-- **Fees grouped with payments.** In one run the LLM made a single "Payments & Fees" theme, so delivery-fee complaints (which are *Pricing* in the gold labels) landed next to payment failures. The taxonomy is sensible, but it doesn't match the gold split.
-- **Passing positive remarks inside a complaint get dropped.** VAL-00099: "...the rider was very polite ... all items delivered correctly including the add-ons..." gets Delivery and Fees but misses the positive *Order Accuracy* label. Adding a prompt rule for "things that went right" fixed most of these (Order Accuracy F1 went from 0.74 to 0.88), but not all.
+- **Fees grouped with payments.** In one run the LLM made a single "Payments & Fees" theme, so delivery-fee complaints (which are *Pricing* in the gold labels) landed next to payment failures. *Improved:* the theme-discovery prompt now says to keep "how much it costs" apart from "how paying works". In the next run Pricing and Payments came out as separate themes. Unknown themes whose sub-theme already exists (e.g. "Food Quantity / Portion Size") are now merged into it, so there are no tiny duplicate themes.
+- **Passing positive remarks inside a complaint get dropped.** VAL-00099: "...the rider was very polite ... all items delivered correctly including the add-ons..." gets Delivery and Fees but misses the positive *Order Accuracy* label. Adding a prompt rule for "things that went right" fixed most of these (Order Accuracy F1 went from 0.74 to 0.88), but not all. Next step: smaller batches, or a second "did I miss anything?" pass, which costs more tokens.
 
-Groq's free tier allows only ~8k tokens per minute, so on Groq the app sends a smaller discovery sample and one call at a time (`PROVIDER_LIMITS` in `llm.py`; override with `LLM_DISCOVERY_CHARS`, `LLM_BATCH_SIZE`, `LLM_PARALLEL_CALLS`). Other providers run 4 calls in parallel.
+Groq's free tier allows only ~8k tokens per minute and 200k per day (about 4 full runs of 300 reviews), so on Groq the app sends a smaller discovery sample and one call at a time (`PROVIDER_LIMITS` in `llm.py`; override with `LLM_DISCOVERY_CHARS`, `LLM_BATCH_SIZE`, `LLM_PARALLEL_CALLS`). Other providers run 4 calls in parallel.
 
 ## AI tools
 

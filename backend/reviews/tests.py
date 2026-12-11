@@ -138,6 +138,16 @@ class PipelineTests(TestCase):
         self.assertFalse(Review.objects.filter(analyzed=False).exists())
 
     @WITH_KEY
+    def test_unknown_theme_with_a_known_sub_theme_reuses_it(self):
+        upload(self.client, SAMPLE)
+        food = Theme.objects.create(name="Food Quality")
+        portion = SubTheme.objects.create(theme=food, name="Portion Size")
+        pipeline.save_labels(Review.objects.get(review_id="R1"),
+                             [{"theme": "Food Quantity", "sub_theme": "portion size", "sentiment": "negative"}])
+        self.assertFalse(Theme.objects.filter(name="Food Quantity").exists())
+        self.assertEqual(Mention.objects.get().sub_theme, portion)
+
+    @WITH_KEY
     def test_reviews_the_model_skips_are_retried_then_fail_loudly(self):
         upload(self.client, SAMPLE)
         batch = ImportBatch.objects.get()
